@@ -1,31 +1,7 @@
-# 求``⭐⭐star⭐⭐``
+# DroidBridge Root local diagnostics (isolated build branch)
 
-# 觉得好用可以
+This branch contains only the user-approved local diagnostics overlay for DroidBridge (Apache-2.0), not the OnePlus kernel project. No main/default branch files are modified. Upstream source is checked out from zephyr7030/DroidBridge at 1240abb5b1abe58a1f329440fd0b32b635c76908.
 
-![image](https://github.com/user-attachments/assets/331a44ba-c666-4368-87d6-df55de482b58)
+The separate LSPosed launcher exposes a UI button only for com.openai.chatgpt. The debug Root module exposes an independent foreground-confirmed diagnostic activity with two fixed read-only reports; the ChatGPT process never receives Root, credentials, tokens, or automatic results. The original DroidBridge backend's other functionality is unchanged. Do not turn on remote access for these diagnostics.
 
-### [```OnePlus kernel 开源地址```](https://github.com/Xiaomichael/kernel_manifest)
-
-> [!TIP]
-> 
-> 一加6.6系列移步[```这里```](https://github.com/Xiaomichael/oneplus13_a5p_sukisu)
-> 
-> 食用方法：
->
-> 以``一加12``为例，打开上面的链接，配置文件中的``_x``后缀是你正在使用系统版本。经更改后，``无后缀``是``Android15``、``_u``是``Android14``、``_t``是``Android13``，那么最新的``一加12``配置就是``oneplus_12``
->
-> ![image](https://github.com/user-attachments/assets/88f6940b-4b2c-462f-b8fa-3d9dd2f2faec)
->
-> 点击``Branches``可以切换处理器分支，然后再寻找你想要的配置即可
->
-> ![image](https://github.com/user-attachments/assets/58f31536-b88e-4613-9865-3e0574868928)
->
-> 关于``处理器代号``的查看
->
-> ![image](https://github.com/user-attachments/assets/fc217103-24ef-45fa-a7e1-f13cfd64f771)
->
-> 关于是否启用``lz4kd``, 我的评价是如果跑出来不报错就开着，开了会``省电`` + ``流畅``很多
->
-> 最后在运行时选择的配置就会如下
->
->![image](https://github.com/user-attachments/assets/0526e42e-d8b1-480c-ae09-e05de1c4ccad)
+GitHub Actions builds and validates the debug Root ZIP. Install only after the build succeeds and inspect the output; disable an existing DroidBridge backend before installing the debug module. Android 17 device compatibility beyond the launcher remains untested.

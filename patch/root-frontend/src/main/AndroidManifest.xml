@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The small window through which the user watches and stops the second screen. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Lets them stop it from a notification while an app such as Settings hides that window. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <queries>
+        <!-- Launchable apps, so an automation step can offer the app to open. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".RootApplication"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Local diagnostic entry for the optional LSPosed shortcut.
+             Exported only for opening the UI; never consumes extras or returns data.
+             Every fixed read-only operation requires a fresh on-screen confirmation. -->
+        <activity
+            android:name=".LocalDiagnosticsActivity"
+            android:exported="true"
+            android:excludeFromRecents="true" />
+
+        <!-- Not exported: the module's root backend reaches it all the same. -->
+        <provider
+            android:name=".SecondScreenWindowProvider"
+            android:authorities="${applicationId}.secondscreen"
+            android:exported="false" />
+
+        <receiver
+            android:name=".MainScreenStopReceiver"
+            android:exported="false" />
+    </application>
+</manifest>
