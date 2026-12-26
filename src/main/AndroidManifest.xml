@@ -4,7 +4,7 @@
     <application android:allowBackup="false" android:hasCode="true" android:label="ChatGPT 本地 Root 终端">
         <meta-data android:name="xposedmodule" android:value="true" />
         <meta-data android:name="xposedminversion" android:value="82" />
-        <meta-data android:name="xposeddescription" android:value="仅在 ChatGPT 主进程显示本地 Root 终端。固定只读操作由用户点击触发；手动命令须在本地另行确认。" />
+        <meta-data android:name="xposeddescription" android:value="仅在 ChatGPT 主进程显示本地 Root 终端。支持本地白名单指令，一次授权后可打开应用和查询系统；手动 Root 命令须逐次确认。" />
         <meta-data android:name="xposedscope" android:resource="@array/xposed_scope" />
     </application>
 </manifest>

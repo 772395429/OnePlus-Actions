@@ -6,6 +6,13 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.Intent;
+import android.system.Os;
+import android.system.OsConstants;
+import android.widget.CheckBox;
+import java.io.File;
+import java.io.FileDescriptor;
+import java.util.Arrays;
 import android.graphics.Typeface;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -54,6 +61,12 @@ final class RootTerminalPanel {
     private final Button copy;
     private final Button execute;
     private final Button[] presetButtons;
+    private final CheckBox autoEnabled;
+    private final EditText localInput;
+    private final Button localRun;
+    private final TextView log;
+    private final StringBuilder history = new StringBuilder();
+    private final File workspace;
     private volatile boolean closed;
     private Task active;
     private String report = "";
@@ -65,12 +78,13 @@ final class RootTerminalPanel {
 
     private RootTerminalPanel(Activity a) {
         activity = a;
+        workspace = new File(a.getNoBackupFilesDir(), "root-terminal-workspace");
         LinearLayout body = new LinearLayout(a);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(16), dp(8), dp(16), dp(8));
 
         TextView notice = new TextView(a);
-        notice.setText("本地 Root 命令终端 · 初次需要 APatch 授权。仅由你操作，不会自动发送到 AI。");
+        notice.setText("本地指令仅由此窗口输入，不读取聊天，不连接云端。固定查询可使用 Root；打开应用无需 Root。");
         notice.setTextSize(13);
         body.addView(notice);
 
@@ -78,6 +92,29 @@ final class RootTerminalPanel {
         status.setText("尚未检查 Root");
         status.setPadding(0, dp(8), 0, dp(4));
         body.addView(status);
+
+        autoEnabled = new CheckBox(a);
+        autoEnabled.setText("本次窗口允许白名单指令自动执行");
+        autoEnabled.setFilterTouchesWhenObscured(true);
+        body.addView(autoEnabled);
+
+        localInput = new EditText(a);
+        localInput.setSingleLine(true);
+        localInput.setHint("打开QQ / 系统信息 / 查看工作目录");
+        localInput.setFilters(new InputFilter[]{new InputFilter.LengthFilter(128)});
+        body.addView(localInput);
+
+        localRun = button("执行本地指令");
+        localRun.setEnabled(false);
+        autoEnabled.setOnCheckedChangeListener((b, enabled) -> localRun.setEnabled(enabled && active == null));
+        localRun.setOnClickListener(v -> runLocal());
+        body.addView(localRun);
+
+        log = new TextView(a);
+        log.setTextSize(12);
+        log.setText("本次执行记录：无");
+        log.setMaxLines(5);
+        body.addView(log);
 
         Preset[] presets = Preset.values();
         presetButtons = new Button[presets.length];
@@ -95,7 +132,7 @@ final class RootTerminalPanel {
         }
 
         input = new EditText(a);
-        input.setHint("输入本地 Shell 命令，如 id");
+        input.setHint("其他 Root 命令：输入后逐次确认");
         input.setContentDescription("手动输入 Root 命令");
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
                 | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
@@ -145,7 +182,7 @@ final class RootTerminalPanel {
         whole.addView(body, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         dialog = new AlertDialog.Builder(a)
-                .setTitle("Root 终端（本地）")
+                .setTitle("本地指令与 Root 终端")
                 .setView(whole)
                 .setNegativeButton("关闭", null)
                 .create();
@@ -158,6 +195,7 @@ final class RootTerminalPanel {
         });
         dialog.setOnDismissListener(d -> {
             closed = true;
+            autoEnabled.setChecked(false);
             if (active != null) active.cancel();
             report = "";
             input.setText("");
@@ -172,6 +210,116 @@ final class RootTerminalPanel {
         b.setTextSize(12);
         b.setFilterTouchesWhenObscured(true);
         return b;
+    }
+
+    private void record(String action, String result) {
+        history.append(new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT)
+                .format(new java.util.Date())).append(" ").append(action)
+                .append("：").append(result).append('\n');
+        if (history.length() > 1800) history.delete(0, history.length() - 1800);
+        String[] lines = history.toString().split("\n");
+        log.setText("本次执行记录：\n" + String.join("\n",
+                Arrays.copyOfRange(lines, Math.max(0, lines.length - 4), lines.length)));
+    }
+
+    private void runLocal() {
+        if (closed || active != null || !dialog.isShowing() || !autoEnabled.isChecked()) return;
+        LocalAction action = LocalAction.parse(localInput.getText().toString());
+        switch (action.kind) {
+            case QQ: launch("com.tencent.mobileqq", "QQ"); break;
+            case WECHAT: launch("com.tencent.mm", "微信"); break;
+            case SETTINGS:
+                try {
+                    activity.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+                    record("打开设置", "已提交启动请求");
+                    status.setText("已提交设置启动请求");
+                } catch (RuntimeException e) {
+                    record("打开设置", "失败");
+                    status.setText("无法启动设置");
+                }
+                break;
+            case SYSTEM: runPreset(Preset.SYSTEM); break;
+            case CPU: runPreset(Preset.CPU); break;
+            case PROCESSES: runPreset(Preset.PROCESSES); break;
+            case ROOT: runPreset(Preset.ROOT); break;
+            case LIST: workspaceRead(null); break;
+            case READ: workspaceRead(action.file); break;
+            default:
+                status.setText("不支持此指令。其他命令请使用下方 Root 终端并确认。");
+                record("未识别指令", "未执行");
+        }
+    }
+
+    private void launch(String packageName, String name) {
+        try {
+            // Package names come only from the hard-coded switch, never from user input.
+            Intent intent = new Intent(Intent.ACTION_MAIN);
+            intent.addCategory(Intent.CATEGORY_LAUNCHER);
+            intent.setPackage(packageName);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity.startActivity(intent);
+            status.setText("已提交 " + name + " 启动请求");
+            record("打开" + name, "已提交启动请求");
+        } catch (RuntimeException e) {
+            status.setText("无法启动 " + name + "；请确认已安装");
+            record("打开" + name, "失败");
+        }
+    }
+
+    private void workspaceRead(String filename) {
+        // A dedicated, app-private directory; no arbitrary paths, symlinks or root.
+        String title = filename == null ? "查看工作目录" : "读取工作目录文件";
+        try {
+            File parent = workspace.getParentFile();
+            if (parent == null || !workspace.getCanonicalFile().equals(
+                    new File(parent.getCanonicalFile(), workspace.getName())))
+                throw new IOException("工作目录不可用");
+            if (!workspace.isDirectory() && !workspace.mkdir())
+                throw new IOException("无法创建工作目录");
+            if (filename == null) {
+                String[] names = workspace.list();
+                if (names == null) throw new IOException("无法列出目录");
+                Arrays.sort(names);
+                StringBuilder body = new StringBuilder(workspace.getAbsolutePath()).append('\n');
+                for (String name : names) {
+                    if (body.length() >= 64000) break;
+                    if (LocalAction.validFile(name)) body.append(name).append('\n');
+                }
+                report = body.toString();
+            } else {
+                if (!LocalAction.validFile(filename)) throw new IOException("文件名无效");
+                File target = new File(workspace, filename);
+                FileDescriptor fd = Os.open(target.getAbsolutePath(), OsConstants.O_RDONLY |
+                        OsConstants.O_NOFOLLOW | OsConstants.O_NONBLOCK | OsConstants.O_CLOEXEC, 0);
+                try {
+                    if (!OsConstants.S_ISREG(Os.fstat(fd).st_mode))
+                        throw new IOException("只允许普通文件");
+                    BoundedOutput collector = new BoundedOutput();
+                    // Read at most 64 KiB + 1 byte; no unbounded I/O on the UI thread.
+                    byte[] buf = new byte[4096];
+                    int remaining = MAX_OUTPUT_BYTES + 1;
+                    while (remaining > 0) {
+                        int count = Os.read(fd, buf, 0, Math.min(buf.length, remaining));
+                        if (count <= 0) break;
+                        collector.appendBytes(buf, count);
+                        remaining -= count;
+                    }
+                    report = collector.text() + (collector.truncated() ? "\n[已截断]" : "");
+                } finally {
+                    Os.close(fd);
+                }
+            }
+            output.setText(report);
+            copy.setEnabled(!report.isEmpty());
+            status.setText("本地工作目录操作完成");
+            record(title, "完成");
+        } catch (Exception e) {
+            output.setText("无法读取：文件不存在、不可访问或不在授权目录内。");
+            report = "";
+            copy.setEnabled(false);
+            status.setText("读取失败");
+            record(title, "失败");
+        }
     }
 
     private void runPreset(Preset preset) {
@@ -210,6 +358,7 @@ final class RootTerminalPanel {
         report = "";
         copy.setEnabled(false);
         execute.setEnabled(false);
+        localRun.setEnabled(false);
         for (Button b : presetButtons) b.setEnabled(false);
         stop.setEnabled(true);
         status.setText("正在执行：" + label + "；若 APatch 尚未授权，请在管理器中处理。");
@@ -222,6 +371,8 @@ final class RootTerminalPanel {
                 if (closed || active != task || activity.isDestroyed()) return;
                 active = null;
                 execute.setEnabled(true);
+                localRun.setEnabled(autoEnabled.isChecked());
+                record(label, result.cancelled ? "停止" : result.timedOut ? "超时" : "exit=" + result.exit);
                 for (Button b : presetButtons) b.setEnabled(true);
                 stop.setEnabled(false);
                 report = result.display();

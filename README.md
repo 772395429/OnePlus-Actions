@@ -1,13 +1,20 @@
-# ChatGPT 本地 Root 终端 Alpha 0.1
+# ChatGPT 本地指令与 Root 终端 Alpha 0.2
 
-这是独立 LSPosed APK，仅作用于 com.openai.chatgpt 主进程。它不依赖 DroidBridge、Termux 或上个诊断模块。
-在 APatch 中由设备所有者授权 ChatGPT 的 UID 后，点击 Root 按钮可打开本地 Shell 面板。
-点击固定只读预设即可执行检查；手动输入命令时，必须逐次确认后才通过 su -c 执行。
-本版本支持手动 Root Shell 的读写操作，但不会监听聊天、自动执行模型回复、获取 API 密钥、
-上传输出、自动获取剪贴板、注册外部服务或开放远程 Root 端口。非交互式单条命令，
-不是完整 PTY/Linux 环境；超时或停止会尝试结束直接进程，不能保证结束所有后代进程。
+独立 LSPosed APK，仅作用于 com.openai.chatgpt 主进程；不连接 DroidBridge、Termux、MCP、云端 API。
+打开 Root 按钮后，在本地窗口勾选“本次窗口允许白名单指令自动执行”，输入固定指令并按执行。
+本次窗口内的授权在关闭后清除。不是大语言模型，也不读取、监听或执行聊天内容。
 
-安全提示：授予官方联网应用的 UID Root 权限会扩大风险。只在需要时授权，
-完成后在 APatch 中撤销权限。请勿执行来历不明的 Root 命令，尤其不要随意修改系统文件。
-停用旧的诊断模块，安装此 APK，在 LSPosed 启用并只选择 ChatGPT。强停/重新启动 ChatGPT。
-本版本未经真实设备验证。若出现异常，禁用 LSPosed 模块并撤销 ChatGPT Root 权限。
+白名单：
+- 打开QQ、打开微信、打开设置（Android Intent，无需 Root）
+- 系统信息、CPU频率、查看进程、检查Root（固定只读命令，需要 APatch 授权）
+- 查看工作目录、读取文件 示例.txt（仅限 ChatGPT 应用私有的 root-terminal-workspace 目录、普通 txt/log/json/csv 文件，最多输出 64 KiB，不跟随文件符号链接）
+- 其他内容不会自动执行；手工 Shell 输入仍需逐次确认，可以进行设备所有者授权的读写操作。
+
+本次窗口显示简短执行记录，关闭即清除。停止按钮尝试终止本次直接命令进程，
+不能保证停止所有后代。该模块不是交互式 PTY。启动应用仅报告启动请求已经提交。
+无外部服务、无远程 Root 端口、无自动剪贴板读取或上传。
+
+安装：禁用旧模块、安装新 APK、LSPosed 只选择 ChatGPT、强停重开。
+Debug 签名可能与旧版不一致；若安装器提示签名冲突，先卸载旧 Root 终端模块（不要卸载 ChatGPT）。
+授予官方联网应用的 UID Root 权限会扩大风险，按需授权并用后撤销。
+尚未实机验证。

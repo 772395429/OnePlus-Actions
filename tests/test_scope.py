@@ -32,5 +32,15 @@ class ScopeTests(unittest.TestCase):
         for forbidden in ("getIntent(", "getPrimaryClip(", "HttpURLConnection", "ServerSocket", "Socket(", "WebView", "addJavascriptInterface", "registerReceiver(", "getTextFromChat"):
             self.assertNotIn(forbidden, java)
 
+    def test_local_auto_gate(self):
+        java = (ROOT/"src/main/java/com/huakun/chatgpt/rootterminal/RootTerminalPanel.java").read_text()
+        self.assertIn("!autoEnabled.isChecked()", java)
+        self.assertIn("autoEnabled.setChecked(false)", java)
+        self.assertIn('case QQ: launch("com.tencent.mobileqq", "QQ")', java)
+        self.assertIn("case SYSTEM: runPreset(Preset.SYSTEM)", java)
+        self.assertIn("LocalAction.validFile(filename)", java)
+        self.assertIn("OsConstants.O_NOFOLLOW", java)
+        self.assertNotIn("run(localInput", java)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

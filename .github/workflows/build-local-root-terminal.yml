@@ -30,6 +30,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Test local intent parser
+        run: |
+          mkdir -p /tmp/local-action-tests
+          javac -encoding UTF-8 -d /tmp/local-action-tests src/main/java/com/huakun/chatgpt/rootterminal/LocalAction.java tests/LocalActionTest.java
+          java -cp /tmp/local-action-tests com.huakun.chatgpt.rootterminal.LocalActionTest
       - name: Install Android SDK
         run: |
           set +o pipefail
@@ -45,14 +50,14 @@ jobs:
           mkdir -p dist
           apk="$(find build/outputs/apk/debug -name '*.apk' -type f -print -quit)"
           test -n "$apk"
-          cp "$apk" dist/chatgpt-local-root-terminal-v0.1.0.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs dist/chatgpt-local-root-terminal-v0.1.0.apk
-          python3 -c 'import zipfile; z=zipfile.ZipFile("dist/chatgpt-local-root-terminal-v0.1.0.apk"); assert z.testzip() is None; assert {"assets/xposed_init","AndroidManifest.xml","classes.dex"}.issubset(z.namelist()); assert z.read("assets/xposed_init").decode().strip()=="com.huakun.chatgpt.rootterminal.ChatGptEntry"'
+          cp "$apk" dist/chatgpt-local-root-terminal-v0.2.0.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs dist/chatgpt-local-root-terminal-v0.2.0.apk
+          python3 -c 'import zipfile; z=zipfile.ZipFile("dist/chatgpt-local-root-terminal-v0.2.0.apk"); assert z.testzip() is None; assert {"assets/xposed_init","AndroidManifest.xml","classes.dex"}.issubset(z.namelist()); assert z.read("assets/xposed_init").decode().strip()=="com.huakun.chatgpt.rootterminal.ChatGptEntry"'
           cd dist
-          sha256sum chatgpt-local-root-terminal-v0.1.0.apk > SHA256SUMS.txt
+          sha256sum chatgpt-local-root-terminal-v0.2.0.apk > SHA256SUMS.txt
       - name: Upload root terminal APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: chatgpt-local-root-terminal-v0.1.0
+          name: chatgpt-local-root-terminal-v0.2.0
           if-no-files-found: error
           path: dist/
