@@ -1,0 +1,58 @@
+name: Build ChatGPT local Root Terminal
+on:
+  push:
+    branches: [chatgpt-root-terminal-build]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fetch pinned Gradle wrapper from the upstream build
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: zephyr7030/DroidBridge
+          ref: 1240abb5b1abe58a1f329440fd0b32b635c76908
+          path: wrapper-source
+          persist-credentials: false
+          sparse-checkout: |
+            gradle/wrapper
+            gradlew
+          sparse-checkout-cone-mode: false
+      - name: Test scope, permissions and local confirmation
+        run: python3 -m unittest discover -s tests -v
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android SDK
+        run: |
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;36.0.0"
+          set -o pipefail
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+      - name: Build LSPosed module
+        run: |
+          echo "497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7  wrapper-source/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+          bash wrapper-source/gradlew -p "$PWD" assembleDebug --console=plain
+      - name: Validate and name APK
+        run: |
+          mkdir -p dist
+          apk="$(find build/outputs/apk/debug -name '*.apk' -type f -print -quit)"
+          test -n "$apk"
+          cp "$apk" dist/chatgpt-local-root-terminal-v0.1.0.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs dist/chatgpt-local-root-terminal-v0.1.0.apk
+          python3 -c 'import zipfile; z=zipfile.ZipFile("dist/chatgpt-local-root-terminal-v0.1.0.apk"); assert z.testzip() is None; assert {"assets/xposed_init","AndroidManifest.xml","classes.dex"}.issubset(z.namelist()); assert z.read("assets/xposed_init").decode().strip()=="com.huakun.chatgpt.rootterminal.ChatGptEntry"'
+          cd dist
+          sha256sum chatgpt-local-root-terminal-v0.1.0.apk > SHA256SUMS.txt
+      - name: Upload root terminal APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: chatgpt-local-root-terminal-v0.1.0
+          if-no-files-found: error
+          path: dist/
